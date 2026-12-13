@@ -30,9 +30,9 @@
   .lead{color:var(--muted);font-size:18px;max-width:760px}
   .muted{color:var(--muted)}
   .grid{display:grid;gap:18px}
-  .g2{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
-  .g3{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
-  .g4{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+  .g2{grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))}
+  .g3{grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr))}
+  .g4{grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr))}
   .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:22px}
   .big{font-size:34px;font-weight:800;line-height:1.1}
   .pill{display:inline-block;font-size:12px;padding:3px 10px;border-radius:99px;background:var(--panel2);border:1px solid var(--line);color:var(--muted)}
@@ -70,7 +70,8 @@
   .loopsvg{width:100%;height:auto;margin-top:26px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius)}
 
   /* calculator */
-  .calc{display:grid;grid-template-columns:minmax(280px,1fr) minmax(280px,1fr);gap:18px;margin-top:26px}
+  .calc{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:26px}
+  .calc>*{min-width:0}
   @media(max-width:760px){.calc{grid-template-columns:1fr}}
   .field{margin-bottom:18px}
   .field label{display:flex;justify-content:space-between;font-size:14px;margin-bottom:6px}
@@ -87,6 +88,17 @@
   th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
   th{color:var(--muted);font-weight:600;font-size:13px;text-transform:uppercase;letter-spacing:.05em}
   footer{padding:36px 0;color:var(--muted);font-size:14px}
+  /* radiation section */
+  .rule{background:linear-gradient(90deg,rgba(225,13,47,.18),rgba(225,13,47,0));border-left:4px solid var(--red);border-radius:10px;
+    padding:16px 20px;font-size:19px;font-weight:700;margin:26px 0}
+  .swatch{width:100%;height:70px;border-radius:10px;margin-bottom:14px;border:1px solid var(--line)}
+  .surfbtns{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}
+  .surfbtns button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:99px;padding:8px 16px;font:inherit;font-size:14px;cursor:pointer}
+  .surfbtns button.on{background:var(--red);border-color:var(--red)}
+  .meter{margin:10px 0 4px;font-size:14px;display:flex;justify-content:space-between}
+  .track{height:12px;border-radius:99px;background:var(--panel2);overflow:hidden}
+  .track div{height:100%;border-radius:99px;transition:width .4s}
+  .ways .card h3 span{font-size:22px;margin-right:6px}
   nav .wrap{scrollbar-width:none} nav .wrap::-webkit-scrollbar{display:none}
   @media(max-width:600px){
     .controls{gap:6px;left:10px;top:10px}
@@ -110,6 +122,7 @@
   <a href="#model">3D model</a>
   <a href="#problem">The problem</a>
   <a href="#loop">How it works</a>
+  <a href="#radiation">Radiation</a>
   <a href="#calc">Calculator</a>
   <a href="#design">Design choices</a>
   <a href="#resources">Resources</a>
@@ -226,6 +239,63 @@
   </div>
 </div></section>
 
+<!-- RADIATION -->
+<section id="radiation"><div class="wrap">
+  <div class="kicker">Our topic</div>
+  <h2>Radiators vs absorbers</h2>
+  <p class="lead">Every hot object gives off heat as <b>infrared radiation</b>, an invisible kind of light. The hotter the object, the more it gives off.
+    The colour and texture of a surface change how well it <b>gives off</b> (emits) and <b>takes in</b> (absorbs) infrared.</p>
+
+  <div class="grid g2" style="margin-top:26px">
+    <div class="card">
+      <div class="swatch" style="background:#121212"></div>
+      <h3>Dull, matte black surfaces</h3>
+      <p class="muted"><b style="color:var(--text)">Good emitters</b> and <b style="color:var(--text)">good absorbers</b>.</p>
+      <p class="muted">On our car: the <b>radiator fins</b> in the sidepods are coated black so they give off as much heat as possible.</p>
+    </div>
+    <div class="card">
+      <div class="swatch" style="background:linear-gradient(120deg,#8c939b,#f4f6f8 45%,#9aa1a9 70%,#e6e9ec)"></div>
+      <h3>Shiny, silver or white surfaces</h3>
+      <p class="muted"><b style="color:var(--text)">Poor emitters</b> and <b style="color:var(--text)">poor absorbers</b>. They are good <b style="color:var(--text)">reflectors</b>.</p>
+      <p class="muted">On our car: shiny <b>foil heat shields</b> between the motor and the battery reflect heat away, so the battery stays cool.</p>
+    </div>
+  </div>
+
+  <div class="rule">Key rule: a good emitter is also a good absorber. A poor emitter is a good reflector.</div>
+
+  <h3 style="margin-top:34px">Try it: pick a surface</h3>
+  <div class="surfbtns" id="surfbtns"></div>
+  <div class="card" style="max-width:640px">
+    <div class="meter"><span>Gives off heat (emitter)</span><b id="sEmitT"></b></div>
+    <div class="track"><div id="sEmit" style="background:var(--hot)"></div></div>
+    <div class="meter" style="margin-top:14px"><span>Takes in heat (absorber)</span><b id="sAbsT"></b></div>
+    <div class="track"><div id="sAbs" style="background:var(--warm)"></div></div>
+    <p class="muted" id="sUse" style="margin:16px 0 0"></p>
+  </div>
+
+  <h3 style="margin-top:44px">How does heat actually leave the car?</h3>
+  <p class="muted" style="max-width:760px">Heat moves in three ways, and the car uses all three:</p>
+  <div class="grid g3 ways" style="margin-top:14px">
+    <div class="card"><h3><span>🔩</span>Conduction</h3><p class="muted">Heat travels through solid metal, from the hot battery cells
+      into the aluminium cold plate underneath them.</p></div>
+    <div class="card"><h3><span>💨</span>Convection</h3><p class="muted">Moving liquid and air carry heat away. Coolant carries heat to the radiator,
+      then fast air flowing through the sidepods carries it out of the car. <b style="color:var(--text)">This does most of the work.</b></p></div>
+    <div class="card"><h3><span>☀️</span>Radiation</h3><p class="muted">Hot surfaces give off infrared. This helps a little, so black radiator fins
+      and shiny heat shields still matter.</p></div>
+  </div>
+  <div class="card" style="margin-top:18px">
+    <h3>Fun fact</h3>
+    <p class="muted" style="margin:0">A car "radiator" is named after radiation, but it mostly works by <b style="color:var(--text)">convection</b>.
+      To get rid of all 40 kW by radiation alone, you'd need black panels about the size of a <b style="color:var(--text)">tennis court</b>!</p>
+  </div>
+  <div class="card" style="margin-top:18px">
+    <h3>Link to the classroom: the Leslie cube</h3>
+    <p class="muted" style="margin:0">A Leslie cube is a metal box filled with hot water, with each side a different surface. An infrared detector shows
+      that the <b style="color:var(--text)">matte black</b> side gives off the most heat and the <b style="color:var(--text)">shiny silver</b> side the least.
+      This is why we coat the radiator fins black and make the heat shields shiny.</p>
+  </div>
+</div></section>
+
 <!-- CALC -->
 <section id="calc"><div class="wrap">
   <div class="kicker">Try it</div>
@@ -333,6 +403,25 @@ function calc(){
 }
 ['Q','dTc','dTa','v','fluid'].forEach(id => $(id).addEventListener('input', calc));
 calc();
+
+/* ---------- surface picker ---------- */
+const surfaces = [
+  ['Matte black', 95, 95, 'Best at giving off heat, but also soaks up heat. Used on the radiator fins.'],
+  ['Shiny silver', 8, 8, 'Hardly gives off or takes in heat; it reflects it. Used for heat shields around the motor.'],
+  ['White paint', 40, 25, 'Reflects most sunlight, so the car doesn\'t heat up in the sun. A good colour for the bodywork.'],
+  ['Carbon fibre (dark)', 85, 85, 'What the bodywork is made of. Good emitter, but it also absorbs heat from the sun and the hot track.'],
+];
+const box = $('surfbtns');
+function pick(i){
+  const [n, e, a, use] = surfaces[i];
+  [...box.children].forEach((b, j) => b.classList.toggle('on', j === i));
+  const word = v => v >= 70 ? 'Good' : v >= 30 ? 'Medium' : 'Poor';
+  $('sEmit').style.width = e + '%'; $('sAbs').style.width = a + '%';
+  $('sEmitT').textContent = word(e); $('sAbsT').textContent = word(a);
+  $('sUse').textContent = use;
+}
+surfaces.forEach((s, i) => { const b = document.createElement('button'); b.textContent = s[0]; b.onclick = () => pick(i); box.appendChild(b); });
+pick(0);
 })();
 </script>
 
