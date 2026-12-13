@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Team 3 · Formula E Thermal Management</title>
+<meta name="description" content="How Team 3 dissipates 40 kW of battery and motor heat on a Formula E race car.">
+<style>
+  :root{
+    --bg:#0d1014; --panel:#151a21; --panel2:#1b222b; --line:#2a333e;
+    --text:#e8edf2; --muted:#93a1b0; --red:#e10d2f; --hot:#ff5a36; --warm:#ffb020; --cool:#2fb4ff;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  a{color:var(--cool)}
+  .wrap{max-width:1150px;margin:0 auto;padding:0 20px}
+  nav{position:sticky;top:0;z-index:20;background:rgba(13,16,20,.85);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  nav .wrap{display:flex;align-items:center;gap:22px;height:56px;overflow-x:auto}
+  nav b{white-space:nowrap}
+  nav b span{color:var(--red)}
+  nav a{color:var(--muted);text-decoration:none;font-size:14px;white-space:nowrap}
+  nav a:hover{color:var(--text)}
+  section{padding:70px 0;border-bottom:1px solid var(--line)}
+  h1{font-size:clamp(32px,5vw,54px);line-height:1.1;margin:0 0 14px}
+  h2{font-size:clamp(26px,3.4vw,36px);margin:0 0 10px}
+  h3{margin:0 0 6px;font-size:18px}
+  .kicker{color:var(--red);font-weight:700;letter-spacing:.12em;text-transform:uppercase;font-size:13px;margin-bottom:10px}
+  .lead{color:var(--muted);font-size:18px;max-width:760px}
+  .muted{color:var(--muted)}
+  .grid{display:grid;gap:18px}
+  .g2{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+  .g3{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+  .g4{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:22px}
+  .big{font-size:34px;font-weight:800;line-height:1.1}
+  .pill{display:inline-block;font-size:12px;padding:3px 10px;border-radius:99px;background:var(--panel2);border:1px solid var(--line);color:var(--muted)}
+
+  /* hero */
+  .hero{padding:40px 0 60px}
+  .viewer{position:relative;height:min(62vh,560px);min-height:360px;border-radius:var(--radius);border:1px solid var(--line);
+    background:radial-gradient(ellipse at 50% 40%,#1c2530 0%,#0d1014 75%);overflow:hidden;margin-top:28px}
+  .viewer canvas{display:block;width:100%;height:100%;cursor:grab}
+  .controls{position:absolute;left:14px;top:14px;display:flex;gap:8px;flex-wrap:wrap;z-index:5}
+  .controls button{background:rgba(21,26,33,.9);color:var(--text);border:1px solid var(--line);border-radius:99px;padding:8px 14px;font:inherit;font-size:14px;cursor:pointer}
+  .controls button.on{background:var(--red);border-color:var(--red)}
+  .legend{position:absolute;right:14px;bottom:14px;background:rgba(21,26,33,.9);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:13px;z-index:5;display:none}
+  .legend.show{display:block}
+  .legend div{display:flex;align-items:center;gap:8px}
+  .dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+  .hint{position:absolute;left:14px;bottom:14px;font-size:13px;color:var(--muted);z-index:5}
+  .label3d{position:absolute;z-index:4;transform:translate(-50%,-130%);background:rgba(13,16,20,.88);border:1px solid var(--line);
+    border-radius:8px;padding:3px 9px;font-size:12px;white-space:nowrap;pointer-events:none;display:none}
+  .label3d b{font-weight:700}
+  .stats{margin-top:22px}
+  .stats .card{padding:16px 18px}
+  .stats .big{font-size:28px}
+
+  /* heat bar */
+  .bar{display:flex;height:46px;border-radius:10px;overflow:hidden;margin:26px 0 8px;border:1px solid var(--line)}
+  .bar div{display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;color:#111}
+  .src h3{display:flex;align-items:center;gap:8px}
+
+  /* loop steps */
+  .steps{counter-reset:s}
+  .steps .card{position:relative;padding-top:52px}
+  .steps .card::before{counter-increment:s;content:counter(s);position:absolute;top:16px;left:22px;width:28px;height:28px;border-radius:50%;
+    background:var(--red);display:grid;place-items:center;font-weight:800;font-size:14px}
+  .loopsvg{width:100%;height:auto;margin-top:26px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius)}
+
+  /* calculator */
+  .calc{display:grid;grid-template-columns:minmax(280px,1fr) minmax(280px,1fr);gap:18px;margin-top:26px}
+  @media(max-width:760px){.calc{grid-template-columns:1fr}}
+  .field{margin-bottom:18px}
+  .field label{display:flex;justify-content:space-between;font-size:14px;margin-bottom:6px}
+  .field label output{font-weight:700;color:var(--text)}
+  input[type=range]{width:100%;accent-color:var(--red)}
+  select{width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:9px;font:inherit}
+  .result{display:flex;justify-content:space-between;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--line);gap:12px}
+  .result:last-of-type{border-bottom:0}
+  .result span{color:var(--muted);font-size:14px}
+  .result b{font-size:22px;white-space:nowrap}
+  .formula{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:var(--panel2);border-radius:8px;padding:12px;color:var(--muted);margin-top:14px;line-height:1.8}
+
+  table{width:100%;border-collapse:collapse;font-size:15px}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-weight:600;font-size:13px;text-transform:uppercase;letter-spacing:.05em}
+  footer{padding:36px 0;color:var(--muted);font-size:14px}
+  nav .wrap{scrollbar-width:none} nav .wrap::-webkit-scrollbar{display:none}
+  @media(max-width:600px){
+    .controls{gap:6px;left:10px;top:10px}
+    .controls button{padding:6px 11px;font-size:12px}
+    .legend{font-size:11px;padding:7px 10px;right:8px;bottom:8px}
+    .label3d{font-size:10px;padding:2px 6px}
+    section{padding:50px 0}
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+
+<nav><div class="wrap">
+  <b>Team <span>3</span> · FE Cooling</b>
+  <a href="#model">3D model</a>
+  <a href="#problem">The problem</a>
+  <a href="#loop">How it works</a>
+  <a href="#calc">Calculator</a>
+  <a href="#design">Design choices</a>
+  <a href="#resources">Resources</a>
+</div></nav>
+
+<!-- HERO -->
+<header class="hero" id="model"><div class="wrap">
+  <div class="kicker">Team 3 · Formula E race car</div>
+  <h1>Getting rid of 40 kW of heat<br>at 280 km/h</h1>
+  <p class="lead">An electric race car turns most of its battery energy into speed, but not all of it. The leftover energy becomes heat in the
+    battery, inverter and motor. Our job: move <b>40 kW</b> of that heat out of the car before anything overheats.</p>
+
+  <div class="viewer" id="viewer">
+    <div class="controls">
+      <button id="btnExt" class="on">Exterior</button>
+      <button id="btnCool">Cooling system</button>
+      <button id="btnRot" class="on">Auto-rotate</button>
+    </div>
+    <div class="hint" id="hint">Drag to rotate the car</div>
+    <div class="legend" id="legend">
+      <div><span class="dot" style="background:var(--hot)"></span>Hot coolant (leaving the parts)</div>
+      <div><span class="dot" style="background:var(--cool)"></span>Cooled coolant (leaving the radiator)</div>
+      <div><span class="dot" style="background:#bfe6ff"></span>Air through the sidepods</div>
+    </div>
+  </div>
+
+  <div class="grid g4 stats">
+    <div class="card"><div class="muted">Heat to remove</div><div class="big" style="color:var(--hot)">40 kW</div></div>
+    <div class="card"><div class="muted">Peak motor power</div><div class="big">~350 kW</div></div>
+    <div class="card"><div class="muted">Cooling loops</div><div class="big">2</div></div>
+    <div class="card"><div class="muted">Coolant flow (total)</div><div class="big" style="color:var(--cool)">~67 L/min</div></div>
+  </div>
+</div></header>
+
+<!-- PROBLEM -->
+<section id="problem"><div class="wrap">
+  <div class="kicker">The problem</div>
+  <h2>Where does 40 kW of heat come from?</h2>
+  <p class="lead">The car's motor puts out up to about 300–350 kW. Even at around 90% efficiency from battery to wheels, roughly 10% is
+    lost as heat: 30–35 kW. We designed for <b>40 kW</b> to leave a safety margin for hot days and hard laps.
+    For comparison, 40 kW is about the heat output of 20 household space heaters running at once.</p>
+
+  <div class="bar">
+    <div style="flex:12;background:var(--warm)">Battery 12 kW</div>
+    <div style="flex:10;background:#ffd76a">Inverter 10 kW</div>
+    <div style="flex:18;background:var(--hot)">Motor 18 kW</div>
+  </div>
+  <p class="muted" style="font-size:14px;margin:0 0 26px">Our assumed split of the 40 kW. Real values depend on the track and driving style.</p>
+
+  <div class="grid g3 src">
+    <div class="card">
+      <h3><span class="dot" style="background:var(--warm)"></span>Battery · 12 kW</h3>
+      <p class="muted">Current flowing through each cell's internal resistance makes heat (P = I²R). Lithium-ion cells are the most
+        sensitive part: they work best around <b>25–45 °C</b>, and above ~60 °C they age quickly and can become unsafe.</p>
+    </div>
+    <div class="card">
+      <h3><span class="dot" style="background:#ffd76a"></span>Inverter · 10 kW</h3>
+      <p class="muted">The inverter turns the battery's DC into AC for the motor. Its silicon-carbide switches lose energy every time they
+        switch on and off. The coolant going into it should stay below about <b>65 °C</b>.</p>
+    </div>
+    <div class="card">
+      <h3><span class="dot" style="background:var(--hot)"></span>Motor · 18 kW</h3>
+      <p class="muted">Electrical resistance in the copper windings and magnetic losses in the iron core both make heat. The motor can run hottest:
+        coolant up to about <b>70–80 °C</b> is fine.</p>
+    </div>
+  </div>
+</div></section>
+
+<!-- LOOP -->
+<section id="loop"><div class="wrap">
+  <div class="kicker">How it works</div>
+  <h2>The cooling loop, step by step</h2>
+  <p class="lead">Each loop works the same way: liquid picks up heat from the hot parts, carries it to a radiator, and the air
+    rushing past the car takes it away.</p>
+
+  <svg class="loopsvg" viewBox="0 0 1000 300" role="img" aria-label="Cooling loop diagram">
+    <defs>
+      <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10z" fill="#93a1b0"/></marker>
+      <linearGradient id="hotcool" x1="0" x2="1"><stop offset="0" stop-color="#ff5a36"/><stop offset="1" stop-color="#ffb020"/></linearGradient>
+    </defs>
+    <!-- hot path -->
+    <path d="M230 110 H420" stroke="#ff5a36" stroke-width="6" fill="none" marker-end="url(#ah)"/>
+    <path d="M560 110 H740" stroke="#ff5a36" stroke-width="6" fill="none" marker-end="url(#ah)"/>
+    <!-- cool return -->
+    <path d="M820 160 V230 H140 V165" stroke="#2fb4ff" stroke-width="6" fill="none" marker-end="url(#ah)"/>
+    <!-- boxes -->
+    <rect x="60" y="60" width="170" height="100" rx="12" fill="#1b222b" stroke="#ffb020" stroke-width="2"/>
+    <text x="145" y="102" fill="#e8edf2" text-anchor="middle" font-size="18" font-weight="700">Hot parts</text>
+    <text x="145" y="126" fill="#93a1b0" text-anchor="middle" font-size="14">battery / inverter / motor</text>
+    <rect x="425" y="60" width="135" height="100" rx="12" fill="#1b222b" stroke="#93a1b0" stroke-width="2"/>
+    <text x="492" y="105" fill="#e8edf2" text-anchor="middle" font-size="18" font-weight="700">Pump</text>
+    <text x="492" y="128" fill="#93a1b0" text-anchor="middle" font-size="14">~1.2 kg/s</text>
+    <rect x="745" y="60" width="160" height="100" rx="12" fill="#1b222b" stroke="#2fb4ff" stroke-width="2"/>
+    <text x="825" y="102" fill="#e8edf2" text-anchor="middle" font-size="18" font-weight="700">Radiator</text>
+    <text x="825" y="126" fill="#93a1b0" text-anchor="middle" font-size="14">in the sidepod</text>
+    <!-- air -->
+    <path d="M825 20 V55" stroke="#bfe6ff" stroke-width="3" stroke-dasharray="6 5" marker-end="url(#ah)"/>
+    <text x="840" y="34" fill="#bfe6ff" font-size="14">cold air in</text>
+    <path d="M905 110 H975" stroke="#ff9a6a" stroke-width="3" stroke-dasharray="6 5" marker-end="url(#ah)"/>
+    <text x="912" y="96" fill="#ff9a6a" font-size="14">hot air out</text>
+    <text x="320" y="96" fill="#ff5a36" text-anchor="middle" font-size="14">hot coolant</text>
+    <text x="480" y="254" fill="#2fb4ff" text-anchor="middle" font-size="14">cooled coolant returns (10 °C colder)</text>
+  </svg>
+
+  <div class="grid g4 steps" style="margin-top:22px">
+    <div class="card"><h3>Pick up heat</h3><p class="muted">Coolant flows through <b>cold plates</b> (metal plates with channels inside) pressed against the battery cells,
+      and through a water jacket around the motor. The heat moves into the liquid.</p></div>
+    <div class="card"><h3>Pump it</h3><p class="muted">An electric pump keeps about 1.2 kg of coolant moving every second. The coolant warms up by roughly
+      10 °C on its way through.</p></div>
+    <div class="card"><h3>Radiate it</h3><p class="muted">The hot liquid passes through thin tubes with fins in a radiator inside each sidepod. The fins give a large
+      surface area for the heat to pass into the air.</p></div>
+    <div class="card"><h3>Blow it out</h3><p class="muted">At racing speed, air rams into the sidepod inlets, picks up the heat from the fins and leaves out the back of the car.
+      The cooled liquid goes back to the start.</p></div>
+  </div>
+</div></section>
+
+<!-- CALC -->
+<section id="calc"><div class="wrap">
+  <div class="kicker">Try it</div>
+  <h2>Cooling calculator</h2>
+  <p class="lead">This uses one rule, the <b>energy balance</b>: heat removed = mass flow × specific heat × temperature rise
+    (Q = ṁ·c<sub>p</sub>·ΔT). Move the sliders to see how much coolant and air the car needs.</p>
+
+  <div class="calc">
+    <div class="card">
+      <div class="field"><label>Heat load <output id="oQ"></output></label><input type="range" id="Q" min="10" max="80" step="1" value="40"></div>
+      <div class="field"><label>Coolant</label>
+        <select id="fluid">
+          <option value="3.4,1060" selected>50/50 water-glycol (cp 3.4 kJ/kg·K)</option>
+          <option value="4.18,1000">Pure water (cp 4.18 kJ/kg·K)</option>
+          <option value="2.0,850">Dielectric oil (cp ≈ 2.0 kJ/kg·K)</option>
+        </select></div>
+      <div class="field"><label>Coolant temperature rise <output id="odTc"></output></label><input type="range" id="dTc" min="3" max="25" step="1" value="10"></div>
+      <div class="field"><label>Air temperature rise through radiator <output id="odTa"></output></label><input type="range" id="dTa" min="5" max="40" step="1" value="20"></div>
+      <div class="field" style="margin-bottom:0"><label>Air speed at radiator face <output id="ov"></output></label><input type="range" id="v" min="3" max="25" step="1" value="10"></div>
+    </div>
+    <div class="card">
+      <div class="result"><span>Coolant mass flow</span><b id="rMc"></b></div>
+      <div class="result"><span>Coolant volume flow</span><b id="rLm"></b></div>
+      <div class="result"><span>Air mass flow</span><b id="rMa"></b></div>
+      <div class="result"><span>Air volume flow</span><b id="rVa"></b></div>
+      <div class="result"><span>Radiator face area (total)</span><b id="rA"></b></div>
+      <div class="result"><span>Per sidepod (square)</span><b id="rSide"></b></div>
+      <div class="formula" id="formula"></div>
+    </div>
+  </div>
+  <p class="muted" style="font-size:14px;margin-top:14px">Why "air speed at radiator face" is only ~10 m/s when the car does 55+ m/s: the duct behind each inlet widens
+    so the air slows down. Slower air spends longer touching the fins, so it picks up more heat, and pushing air through the radiator costs less drag.</p>
+</div></section>
+
+<!-- DESIGN -->
+<section id="design"><div class="wrap">
+  <div class="kicker">Our design</div>
+  <h2>Design choices and why</h2>
+  <div class="card" style="margin-top:24px;padding:6px 8px;overflow-x:auto">
+    <table>
+      <tr><th>Decision</th><th>What we chose</th><th>Why</th></tr>
+      <tr><td><b>Two separate loops</b></td><td>Loop A: battery (~25–45 °C).<br>Loop B: inverter + motor (~60–80 °C).</td>
+        <td>The battery needs to stay much cooler than the motor. If they shared a loop, the whole system would have to run at the battery's low
+          temperature, which makes every radiator bigger.</td></tr>
+      <tr><td><b>Radiators in the sidepods</b></td><td>One radiator per side, with angled ducts.</td>
+        <td>The sidepods get clean, fast air and keep the weight low and central. The outlets at the back blow hot air away from the rear wing.</td></tr>
+      <tr><td><b>Water-glycol coolant</b></td><td>50/50 mix.</td>
+        <td>Almost as good at carrying heat as pure water, but won't freeze or boil as easily and protects against corrosion.</td></tr>
+      <tr><td><b>Cold plates under the battery</b></td><td>Aluminium plates with internal channels.</td>
+        <td>Light, and they keep every cell at nearly the same temperature, so no single cell gets stressed more than the others.</td></tr>
+      <tr><td><b>Hot loop gets the smaller radiator</b></td><td>Battery loop ~55% of the radiator area.</td>
+        <td>A radiator works better when the liquid is much hotter than the air. At 80 °C vs 30 °C air the motor loop sheds heat easily. At 40 °C the battery loop needs more area per kW.</td></tr>
+      <tr><td><b>Electric pump + fan in the pits</b></td><td>Small fan behind each radiator.</td>
+        <td>When the car is standing still there is no air rushing in, so the fans keep air moving during pit stops and at the start.</td></tr>
+    </table>
+  </div>
+</div></section>
+
+<!-- RESOURCES -->
+<section id="resources"><div class="wrap">
+  <div class="kicker">Resources</div>
+  <h2>Models and tools</h2>
+  <div class="grid g3" style="margin-top:24px">
+    <div class="card"><span class="pill">CAD models</span><h3 style="margin-top:10px"><a href="https://grabcad.com/library" target="_blank" rel="noopener">GrabCAD Library</a></h3>
+      <p class="muted">Free engineering models (STEP/IGES). Search "Formula E Gen3". Best choice for running simulations.</p></div>
+    <div class="card"><span class="pill">Visual models</span><h3 style="margin-top:10px"><a href="https://sketchfab.com" target="_blank" rel="noopener">Sketchfab</a></h3>
+      <p class="muted">Detailed models with team paint schemes, good for presentation renders.</p></div>
+    <div class="card"><span class="pill">Simulation</span><h3 style="margin-top:10px"><a href="https://www.simscale.com" target="_blank" rel="noopener">SimScale</a></h3>
+      <p class="muted">Runs airflow and heat simulations in the browser (free community plan). Upload a STEP file to test sidepod airflow.</p></div>
+  </div>
+  <p class="muted" style="margin-top:24px;font-size:14px">The 3D car at the top of this page is a simplified model built from basic shapes, drawn live in your browser with
+    <a href="https://threejs.org" target="_blank" rel="noopener">three.js</a>. Every Formula E team shares the same standard Gen3 chassis, so
+    the cooling layout applies to any team's car.</p>
+</div></section>
+
+<footer><div class="wrap">
+  Team 3 · Formula E thermal management project. Student project; not affiliated with Formula E or any racing team.
+  All figures are engineering estimates.
+</div></footer>
+
+<script>
+/* ---------- calculator (separate script so it works even if the 3D library can't load) ---------- */
+(function(){
+const $ = id => document.getElementById(id);
+function calc(){
+  const Q = +$('Q').value, dTc = +$('dTc').value, dTa = +$('dTa').value, v = +$('v').value;
+  const [cp, rho] = $('fluid').value.split(',').map(Number);
+  $('oQ').textContent = Q + ' kW'; $('odTc').textContent = dTc + ' °C'; $('odTa').textContent = dTa + ' °C'; $('ov').textContent = v + ' m/s';
+  const mc = Q / (cp * dTc);              // kg/s
+  const lpm = mc / rho * 1000 * 60;       // L/min
+  const ma = Q / (1.005 * dTa);           // kg/s
+  const Va = ma / 1.2;                    // m3/s
+  const A = Va / v;                       // m2
+  const side = Math.sqrt(A / 2) * 100;    // cm
+  $('rMc').textContent = mc.toFixed(2) + ' kg/s';
+  $('rLm').textContent = lpm.toFixed(0) + ' L/min';
+  $('rMa').textContent = ma.toFixed(2) + ' kg/s';
+  $('rVa').textContent = Va.toFixed(2) + ' m³/s';
+  $('rA').textContent = A.toFixed(3) + ' m²';
+  $('rSide').textContent = side.toFixed(0) + ' × ' + side.toFixed(0) + ' cm';
+  $('formula').innerHTML =
+    `ṁ<sub>coolant</sub> = Q / (c<sub>p</sub>·ΔT) = ${Q*1000} / (${cp*1000} × ${dTc}) = ${mc.toFixed(2)} kg/s<br>` +
+    `ṁ<sub>air</sub> = ${Q*1000} / (1005 × ${dTa}) = ${ma.toFixed(2)} kg/s<br>` +
+    `A = ṁ<sub>air</sub> / (ρ<sub>air</sub>·v) = ${ma.toFixed(2)} / (1.2 × ${v}) = ${A.toFixed(3)} m²`;
+}
+['Q','dTc','dTa','v','fluid'].forEach(id => $(id).addEventListener('input', calc));
+calc();
+})();
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+const $ = id => document.getElementById(id);
+
+/* ---------- 3D car ---------- */
+const wrap = $('viewer');
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+wrap.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
+camera.position.set(6.2, 3.2, 5.8);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.target.set(0, 0.35, 0);
+controls.autoRotate = true; controls.autoRotateSpeed = 0.9;
+controls.enableZoom = false; controls.enablePan = false; controls.maxPolarAngle = Math.PI * 0.49; // page scroll stays page scroll
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x223, 1.3));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(5, 8, 4); scene.add(sun);
+const fill = new THREE.DirectionalLight(0x88aaff, 0.8); fill.position.set(-5, 3, -4); scene.add(fill);
+const grid = new THREE.GridHelper(16, 32, 0x34404d, 0x1e252e); scene.add(grid);
+
+// materials
+const M = {
+  red:   new THREE.MeshStandardMaterial({ color: 0xd10f2c, metalness: 0.35, roughness: 0.35 }),
+  black: new THREE.MeshStandardMaterial({ color: 0x15181d, metalness: 0.3, roughness: 0.5 }),
+  white: new THREE.MeshStandardMaterial({ color: 0xe9edf2, metalness: 0.2, roughness: 0.4 }),
+  tyre:  new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.9 }),
+  rim:   new THREE.MeshStandardMaterial({ color: 0x8a939e, metalness: 0.8, roughness: 0.3 }),
+};
+const bodyMats = Object.values(M);
+
+const car = new THREE.Group(); scene.add(car);
+function add(geo, mat, x, y, z, parent = car){ const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); parent.add(m); return m; }
+function taper(len, w0, h0, w1, h1){ // along x; rear (−x) = w0,h0 → front (+x) = w1,h1
+  const g = new THREE.BoxGeometry(len, 1, 1, 6, 1, 1), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++){ const t = (p.getX(i) + len/2) / len;
+    p.setY(i, p.getY(i) * (h0 + (h1 - h0) * t)); p.setZ(i, p.getZ(i) * (w0 + (w1 - w0) * t)); }
+  g.computeVertexNormals(); return g;
+}
+// monocoque, nose, engine cover
+add(taper(2.2, 0.86, 0.52, 0.74, 0.46), M.red, -0.1, 0.36, 0);
+add(taper(1.4, 0.72, 0.42, 0.22, 0.16), M.red, 1.7, 0.31, 0);
+add(taper(1.2, 0.34, 0.26, 0.82, 0.5), M.black, -1.8, 0.4, 0);
+add(new THREE.BoxGeometry(1.0, 0.32, 0.025), M.red, -1.75, 0.78, 0);         // shark fin
+add(taper(0.35, 0.22, 0.3, 0.3, 0.42), M.black, -0.95, 0.74, 0);              // roll hoop
+add(new THREE.BoxGeometry(0.75, 0.04, 0.5), M.black, 0.05, 0.6, 0);           // cockpit opening
+add(new THREE.SphereGeometry(0.14, 24, 16), M.white, -0.3, 0.74, 0);          // helmet
+// sidepods + inlets
+for (const s of [-1, 1]){
+  add(taper(1.5, 0.38, 0.28, 0.42, 0.38), M.red, -0.3, 0.3, s * 0.6);
+  add(new THREE.BoxGeometry(0.03, 0.28, 0.34), M.black, 0.46, 0.32, s * 0.6);
+}
+// halo
+const haloCurve = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(-0.65, 0.66, -0.3), new THREE.Vector3(-0.2, 0.86, -0.32), new THREE.Vector3(0.12, 0.88, 0),
+  new THREE.Vector3(-0.2, 0.86, 0.32), new THREE.Vector3(-0.65, 0.66, 0.3)]);
+car.add(new THREE.Mesh(new THREE.TubeGeometry(haloCurve, 40, 0.028, 8), M.black));
+car.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(new THREE.Vector3(0.12,0.88,0), new THREE.Vector3(0.45,0.6,0)), 4, 0.028, 8), M.black));
+// wheels + suspension
+for (const [x, z] of [[1.55, 0.8], [1.55, -0.8], [-1.6, 0.8], [-1.6, -0.8]]){
+  const w = add(new THREE.CylinderGeometry(0.34, 0.34, 0.3, 36), M.tyre, x, 0.34, z); w.rotation.x = Math.PI / 2;
+  const r = add(new THREE.CylinderGeometry(0.22, 0.22, 0.31, 24), M.rim, x, 0.34, z); r.rotation.x = Math.PI / 2;
+  for (const dy of [0.25, 0.45]) add(new THREE.BoxGeometry(0.05, 0.03, 0.5), M.black, x, dy, z * 0.62);
+}
+// front wing
+add(new THREE.BoxGeometry(0.45, 0.03, 1.8), M.black, 2.35, 0.12, 0);
+add(new THREE.BoxGeometry(0.3, 0.03, 1.7), M.red, 2.3, 0.18, 0);
+for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.5, 0.2, 0.02), M.black, 2.33, 0.16, s * 0.9);
+// rear wing
+add(new THREE.BoxGeometry(0.36, 0.04, 1.1), M.black, -2.38, 0.86, 0);
+add(new THREE.BoxGeometry(0.22, 0.03, 1.1), M.red, -2.28, 0.97, 0);
+for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.55, 0.42, 0.025), M.red, -2.35, 0.8, s * 0.56);
+add(new THREE.BoxGeometry(0.1, 0.45, 0.05), M.black, -2.3, 0.6, 0);
+add(new THREE.BoxGeometry(0.6, 0.06, 1.0), M.black, -2.4, 0.08, 0);          // diffuser
+
+/* ---------- internal components (visible in cooling mode) ---------- */
+const inner = new THREE.Group(); inner.visible = false; scene.add(inner);
+const glow = (c) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.45, roughness: 0.5 });
+add(new THREE.BoxGeometry(0.9, 0.36, 0.66), glow(0xffb020), -1.0, 0.36, 0, inner);               // battery
+add(new THREE.BoxGeometry(0.28, 0.18, 0.34), glow(0xffd76a), -1.72, 0.36, 0.08, inner);          // inverter
+const mot = add(new THREE.CylinderGeometry(0.15, 0.15, 0.38, 24), glow(0xff5a36), -2.02, 0.3, 0, inner); mot.rotation.x = Math.PI/2;
+for (const s of [-1, 1]){ const r = add(new THREE.BoxGeometry(0.06, 0.28, 0.34), glow(0x2fb4ff), 0.25, 0.32, s * 0.6, inner); r.rotation.z = -0.35; }
+
+const loopA = new THREE.CatmullRomCurve3([   // battery loop, left side
+  new THREE.Vector3(-1.0, 0.4, -0.2), new THREE.Vector3(-0.55, 0.34, -0.5), new THREE.Vector3(0.25, 0.36, -0.6),
+  new THREE.Vector3(0.1, 0.2, -0.45), new THREE.Vector3(-0.6, 0.2, -0.32), new THREE.Vector3(-1.1, 0.28, -0.2)], true);
+const loopB = new THREE.CatmullRomCurve3([   // inverter + motor loop, right side
+  new THREE.Vector3(-2.02, 0.3, 0.12), new THREE.Vector3(-1.72, 0.38, 0.2), new THREE.Vector3(-1.1, 0.3, 0.5),
+  new THREE.Vector3(0.25, 0.36, 0.6), new THREE.Vector3(0.05, 0.18, 0.45), new THREE.Vector3(-1.4, 0.16, 0.3)], true);
+const pipeMat = new THREE.MeshStandardMaterial({ color: 0x5a6672, transparent: true, opacity: 0.5 });
+inner.add(new THREE.Mesh(new THREE.TubeGeometry(loopA, 120, 0.022, 8, true), pipeMat));
+inner.add(new THREE.Mesh(new THREE.TubeGeometry(loopB, 120, 0.022, 8, true), pipeMat));
+
+// coolant particles
+const HOT = new THREE.Color(0xff5a36), WARM = new THREE.Color(0xffb020), COOL = new THREE.Color(0x2fb4ff);
+function makeFlow(curve, n, radU){
+  const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), u = Array.from({ length: n }, (_, i) => i / n);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const pts = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.07, vertexColors: true, depthTest: false, transparent: true }));
+  pts.renderOrder = 2; inner.add(pts);
+  const c = new THREE.Color();
+  return dt => { for (let i = 0; i < n; i++){
+    u[i] = (u[i] + dt * 0.12) % 1; const p = curve.getPointAt(u[i]); pos.set([p.x, p.y, p.z], i * 3);
+    const t = u[i];
+    if (t < radU) c.copy(HOT).lerp(WARM, t / radU * 0.6);
+    else if (t < radU + 0.08) c.copy(WARM).lerp(COOL, (t - radU) / 0.08);
+    else if (t < 0.9) c.copy(COOL);
+    else c.copy(COOL).lerp(HOT, (t - 0.9) / 0.1);
+    col.set([c.r, c.g, c.b], i * 3); }
+    g.attributes.position.needsUpdate = true; g.attributes.color.needsUpdate = true; };
+}
+const flows = [makeFlow(loopA, 70, 0.36), makeFlow(loopB, 80, 0.5)];
+
+// air particles through sidepods
+const AN = 160, aPos = new Float32Array(AN * 3), aCol = new Float32Array(AN * 3), air = [];
+for (let i = 0; i < AN; i++) air.push({ x: 1.2 - Math.random() * 2.6, y: 0.2 + Math.random() * 0.24, z: (i % 2 ? 1 : -1) * (0.46 + Math.random() * 0.28) });
+const aGeo = new THREE.BufferGeometry();
+aGeo.setAttribute('position', new THREE.BufferAttribute(aPos, 3)); aGeo.setAttribute('color', new THREE.BufferAttribute(aCol, 3));
+const airPts = new THREE.Points(aGeo, new THREE.PointsMaterial({ size: 0.035, vertexColors: true, transparent: true, opacity: 0.8, depthTest: false }));
+airPts.renderOrder = 1; inner.add(airPts);
+const AIRC = new THREE.Color(0xbfe6ff), AIRH = new THREE.Color(0xff9a6a), ac = new THREE.Color();
+function airStep(dt){ for (let i = 0; i < AN; i++){ const a = air[i]; a.x -= dt * 1.4; if (a.x < -1.4) a.x = 1.2;
+  aPos.set([a.x, a.y, a.z], i * 3); ac.copy(a.x > 0.25 ? AIRC : AIRH); aCol.set([ac.r, ac.g, ac.b], i * 3); }
+  aGeo.attributes.position.needsUpdate = true; aGeo.attributes.color.needsUpdate = true; }
+
+// floating labels
+const labels = [
+  ['Battery', '12 kW', -0.85, 0.75, 0], ['Inverter', '10 kW', -1.72, 0.95, 0.15], ['Motor', '18 kW', -2.35, 0.3, -0.3],
+  ['Radiator A', 'battery loop', 0.3, 0.55, -0.65], ['Radiator B', 'motor loop', 0.3, 0.55, 0.65]
+].map(([n, s, x, y, z]) => { const el = document.createElement('div'); el.className = 'label3d';
+  el.innerHTML = `<b>${n}</b> · ${s}`; wrap.appendChild(el); return { el, p: new THREE.Vector3(x, y, z) }; });
+
+/* ---------- modes ---------- */
+let cooling = false;
+function setMode(on){
+  cooling = on; inner.visible = on;
+  if (on){ camera.position.set(2.6, 4.6, 5.0); controls.autoRotate = false; $('btnRot').classList.remove('on'); }
+  $('btnExt').classList.toggle('on', !on); $('btnCool').classList.toggle('on', on);
+  $('legend').classList.toggle('show', on); $('hint').style.display = on ? 'none' : '';
+  for (const m of bodyMats){ m.transparent = on; m.opacity = on ? 0.13 : 1; m.depthWrite = !on; m.needsUpdate = true; }
+  labels.forEach(l => l.el.style.display = on ? 'block' : 'none');
+}
+$('btnExt').onclick = () => setMode(false);
+$('btnCool').onclick = () => setMode(true);
+$('btnRot').onclick = () => { controls.autoRotate = !controls.autoRotate; $('btnRot').classList.toggle('on', controls.autoRotate); };
+
+function resize(){ const w = wrap.clientWidth, h = wrap.clientHeight; renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.zoom = Math.min(1, camera.aspect / 1.7); camera.updateProjectionMatrix(); } // zoom out on narrow screens
+new ResizeObserver(resize).observe(wrap); resize();
+
+const clock = new THREE.Clock(), v3 = new THREE.Vector3();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  controls.update();
+  if (cooling){
+    flows.forEach(f => f(dt)); airStep(dt);
+    const w = wrap.clientWidth, h = wrap.clientHeight;
+    for (const l of labels){ v3.copy(l.p).project(camera);
+      l.el.style.left = (v3.x * 0.5 + 0.5) * w + 'px'; l.el.style.top = (-v3.y * 0.5 + 0.5) * h + 'px'; }
+  }
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>
